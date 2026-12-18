@@ -72,8 +72,11 @@ Las métricas se miden contra una aplicación equivalente en Tauri y en Electron
 * Administración del ciclo de vida de recursos gráficos.
 * Interfaces públicas en TypeScript.
 * Un conjunto mínimo de primitivos visuales (contenedor, texto, imagen, elemento presionable, entrada de texto, scroll), suficiente para que un framework construya componentes encima.
+* Un elemento de superficie externa, que compone dentro del árbol frames o texturas producidos fuera del subsistema (video, salidas de otro renderizador).
+* Un lienzo de dibujo vectorial controlado por la aplicación.
+* Los mecanismos que necesitan los componentes superpuestos (menús, diálogos, popovers): capas, foco, captura de entrada y roles de accesibilidad.
 * Punto de extensión para renderizadores de frameworks declarativos.
-* Accesibilidad e integración con el sistema operativo.
+* Accesibilidad e integración con el sistema operativo: bandeja, diálogos de archivo y de mensaje, apertura de enlaces externos, consulta de pantallas y control del marco de la ventana.
 * Compatibilidad con `bun compile` y `--trim`.
 * Infraestructura para pruebas de interfaces gráficas, incluida la ejecución sin pantalla.
 
@@ -317,7 +320,7 @@ No se requiere migración de datos ni modificaciones a aplicaciones existentes. 
 1. **Prototipo de viabilidad.** Una plataforma, una ventana, cuatro primitivos (contenedor, texto, imagen, elemento presionable) parchados desde TypeScript, con el motor enlazado en un build de Bun y compilado con `bun compile --trim`. Produce las mediciones de la sección 1 y responde las preguntas de verificación de la sección 7.
 2. **Decisión de continuidad.** Con los datos del prototipo: confirmar o cambiar el motor, fijar los umbrales de las métricas y acordar con los maintainers de Bun la vía de integración.
 3. **Capacidades fundamentales.** Entrada de texto, scroll, múltiples ventanas, accesibilidad y pruebas sin pantalla.
-4. **Renderizador de un framework declarativo** como validación de la interfaz de elementos.
+4. **Renderizador de React** como validación de la interfaz de elementos, y sobre él la primera superficie del caso piloto (sección 8).
 5. **Ampliación de plataformas.**
 6. **Estabilización de las interfaces públicas.**
 7. **Disponibilidad general.**
@@ -342,20 +345,55 @@ El subsistema puede deshabilitarse o excluirse en compilación sin comprometer l
 * ¿Qué modelo de propiedad rige los elementos referenciados desde JavaScript: recolección de basura, liberación explícita o ambos?
 * ¿Cuál es el formato de los parches y quién define su estabilidad?
 * ¿Cómo se comporta la interfaz cuando el hilo de JavaScript está ocupado?
-* ¿Cómo se expresan estilos y layout en la interfaz pública?
+* ¿Cómo se expresan estilos y layout en la interfaz pública? El caso piloto favorece una forma cercana a clases utilitarias.
+* ¿Qué contrato tiene el elemento de superficie externa: quién produce los frames, en qué formato y cómo se sincronizan con el frame de la interfaz?
+* ¿Los componentes superpuestos accesibles (menús, diálogos, pestañas) se ofrecen como parte del proyecto o los construye cada aplicación sobre los mecanismos de capas y foco?
 * ¿Cómo se integra el subsistema con `--trim` para que se elimine por completo cuando no se usa?
 
 ### De producto y proyecto
 
 * ¿Qué plataformas forman parte del soporte inicial?
-* ¿Qué framework declarativo se usa para validar la interfaz de elementos?
 * ¿Qué garantías de accesibilidad forman parte del diseño inicial?
 * ¿Qué umbrales de rendimiento y estabilidad determinan que el subsistema está listo para producción?
 * ¿El objetivo es la integración upstream o un fork mantenido? ¿Qué opinan los maintainers de Bun?
 
 ---
 
-## 8. Referencias
+## 8. Caso piloto
+
+El diseño se valida contra una familia de aplicaciones de escritorio existentes, escritas en TypeScript sobre Bun, que hoy muestran su interfaz en una WebView del sistema. Sirven como fuente de requisitos reales y como línea base para las métricas de la sección 1.
+
+### Características relevantes
+
+* La lógica de cada aplicación vive en un proceso de Bun que sigue trabajando sin ventana. La interfaz es una capa que se abre y se cierra sin detenerlo.
+* La interfaz está escrita en React, con estilos por clases utilitarias y componentes accesibles de terceros.
+* Parte de las aplicaciones son paneles de listas y formularios; otra parte es contenido gráfico: edición de video, un editor vectorial con lienzo y animaciones por frame.
+* Las aplicaciones producen además una salida web que sirve el propio proceso de Bun para que la consuma otro programa. Esa salida no pasa por el subsistema gráfico y queda fuera de este diseño.
+
+### Requisitos que aporta
+
+| Necesidad del caso piloto | Efecto en este diseño |
+| --- | --- |
+| Proceso que vive sin ventana | Confirma el invariante de que nada gráfico se inicializa sin uso explícito; abrir y cerrar ventanas no afecta al resto del runtime |
+| Interfaz en React | React es el framework de validación de la interfaz de elementos |
+| Estilos por clases utilitarias | Orienta la forma de expresar estilos en la interfaz pública |
+| Menús, diálogos, pestañas y paneles redimensionables accesibles | Los primitivos mínimos no bastan: hacen falta capas, foco, captura de entrada y roles de accesibilidad |
+| Video y vista previa de contenido producido por otro renderizador | Elemento de superficie externa |
+| Editor vectorial | Lienzo de dibujo controlado por la aplicación |
+| Bandeja, diálogos del sistema, enlaces externos, pantallas, marco de ventana sin barra de título | Lista concreta de integración con el sistema operativo |
+| Una sola instancia por carpeta de datos | Queda en la aplicación; el subsistema solo debe permitir traer una ventana existente al frente |
+
+### Orden de adopción
+
+1. **Marco de ventana y paneles de listas y formularios.** Ejercita primitivos, layout, texto, entrada, scroll, componentes superpuestos e integración con el sistema operativo.
+2. **Contenido con superficie externa**: video y vistas previas.
+3. **Editor con lienzo.**
+
+Cada paso es una condición para el siguiente: si los paneles no alcanzan las métricas frente a la versión con WebView, no se continúa con el contenido gráfico.
+
+---
+
+## 9. Referencias
 
 * [Bun v1.5](https://bun.sh/blog/bun-v1.5)
 * [Rune](https://github.com/anomalyco/rune) y su [ARCHITECTURE.md](https://github.com/anomalyco/rune/blob/dev/ARCHITECTURE.md)
