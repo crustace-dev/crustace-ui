@@ -72,8 +72,7 @@ Las métricas se miden contra una aplicación equivalente en Tauri y en Electron
 * Administración del ciclo de vida de recursos gráficos.
 * Interfaces públicas en TypeScript.
 * Un conjunto mínimo de primitivos visuales (contenedor, texto, imagen, elemento presionable, entrada de texto, scroll), suficiente para que un framework construya componentes encima.
-* Un elemento de superficie externa, que compone dentro del árbol frames o texturas producidos fuera del subsistema (video, salidas de otro renderizador).
-* Un lienzo de dibujo vectorial controlado por la aplicación.
+* Un elemento de superficie de GPU: una región del árbol cuyo contenido dibuja la aplicación desde TypeScript mediante una interfaz WebGPU. Cubre video, vistas previas y lienzos, y permite que un renderizador existente que soporte WebGPU dibuje dentro de una interfaz nativa.
 * Los mecanismos que necesitan los componentes superpuestos (menús, diálogos, popovers): capas, foco, captura de entrada y roles de accesibilidad.
 * Punto de extensión para renderizadores de frameworks declarativos.
 * Accesibilidad e integración con el sistema operativo: bandeja, diálogos de archivo y de mensaje, apertura de enlaces externos, consulta de pantallas y control del marco de la ventana.
@@ -90,6 +89,7 @@ Las métricas se miden contra una aplicación equivalente en Tauri y en Electron
 * Desarrollo de un framework frontend propietario.
 * Una biblioteca completa de componentes visuales, más allá de los primitivos mínimos.
 * Desarrollo de un motor gráfico desde cero.
+* Un motor de escenas, animación o efectos para el contenido de la aplicación. El subsistema ofrece la superficie de GPU; lo que se dibuja en ella es responsabilidad de la aplicación o de una biblioteca aparte.
 
 ### Assumptions & Dependencies
 
@@ -346,7 +346,9 @@ El subsistema puede deshabilitarse o excluirse en compilación sin comprometer l
 * ¿Cuál es el formato de los parches y quién define su estabilidad?
 * ¿Cómo se comporta la interfaz cuando el hilo de JavaScript está ocupado?
 * ¿Cómo se expresan estilos y layout en la interfaz pública? El caso piloto favorece una forma cercana a clases utilitarias.
-* ¿Qué contrato tiene el elemento de superficie externa: quién produce los frames, en qué formato y cómo se sincronizan con el frame de la interfaz?
+* ¿Qué contrato tiene la superficie de GPU: qué parte de WebGPU se expone, cómo se sincroniza su dibujo con el frame de la interfaz y cómo se comporta ante la pérdida del dispositivo?
+* ¿Qué necesita un renderizador pensado para navegador para dibujar en la superficie de GPU fuera de uno (rasterizado de texto, carga de imágenes y fuentes), y qué parte de eso corresponde a este proyecto?
+* ¿La misma superficie y el mismo código de dibujo deben poder ejecutarse en un navegador mediante WebAssembly, para que una aplicación comparta renderizador entre su interfaz nativa y una salida web?
 * ¿Los componentes superpuestos accesibles (menús, diálogos, pestañas) se ofrecen como parte del proyecto o los construye cada aplicación sobre los mecanismos de capas y foco?
 * ¿Cómo se integra el subsistema con `--trim` para que se elimine por completo cuando no se usa?
 
@@ -367,7 +369,7 @@ El diseño se valida contra una familia de aplicaciones de escritorio existentes
 
 * La lógica de cada aplicación vive en un proceso de Bun que sigue trabajando sin ventana. La interfaz es una capa que se abre y se cierra sin detenerlo.
 * La interfaz está escrita en React, con estilos por clases utilitarias y componentes accesibles de terceros.
-* Parte de las aplicaciones son paneles de listas y formularios; otra parte es contenido gráfico: edición de video, un editor vectorial con lienzo y animaciones por frame.
+* Parte de las aplicaciones son paneles de listas y formularios; otra parte es contenido gráfico: edición de video, un editor vectorial con lienzo y animaciones por frame, dibujados hoy con un renderizador de terceros sobre la GPU.
 * Las aplicaciones producen además una salida web que sirve el propio proceso de Bun para que la consuma otro programa. Esa salida no pasa por el subsistema gráfico y queda fuera de este diseño.
 
 ### Requisitos que aporta
@@ -378,16 +380,15 @@ El diseño se valida contra una familia de aplicaciones de escritorio existentes
 | Interfaz en React | React es el framework de validación de la interfaz de elementos |
 | Estilos por clases utilitarias | Orienta la forma de expresar estilos en la interfaz pública |
 | Menús, diálogos, pestañas y paneles redimensionables accesibles | Los primitivos mínimos no bastan: hacen falta capas, foco, captura de entrada y roles de accesibilidad |
-| Video y vista previa de contenido producido por otro renderizador | Elemento de superficie externa |
-| Editor vectorial | Lienzo de dibujo controlado por la aplicación |
+| Video, vistas previas y editor vectorial, dibujados por un renderizador que la aplicación ya tiene | Superficie de GPU con interfaz WebGPU, para reutilizar ese renderizador sin navegador |
 | Bandeja, diálogos del sistema, enlaces externos, pantallas, marco de ventana sin barra de título | Lista concreta de integración con el sistema operativo |
 | Una sola instancia por carpeta de datos | Queda en la aplicación; el subsistema solo debe permitir traer una ventana existente al frente |
 
 ### Orden de adopción
 
 1. **Marco de ventana y paneles de listas y formularios.** Ejercita primitivos, layout, texto, entrada, scroll, componentes superpuestos e integración con el sistema operativo.
-2. **Contenido con superficie externa**: video y vistas previas.
-3. **Editor con lienzo.**
+2. **Contenido sobre la superficie de GPU**: video y vistas previas.
+3. **Editor con lienzo**, sobre la misma superficie.
 
 Cada paso es una condición para el siguiente: si los paneles no alcanzan las métricas frente a la versión con WebView, no se continúa con el contenido gráfico.
 
