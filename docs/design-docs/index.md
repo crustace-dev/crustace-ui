@@ -333,6 +333,8 @@ El subsistema puede deshabilitarse o excluirse en compilación sin comprometer l
 
 ### Por verificar en Rune
 
+El [prototipo de viabilidad](../prototype/index.md) responde parte de estas preguntas; las que requieren una ventana siguen abiertas.
+
 * ¿La API de embedding cubre creación, actualización, reordenamiento y eliminación de elementos, entradas de texto controladas y consulta de geometría, tal como declara?
 * ¿El motor puede operar adjunto a una ventana provista por el host sin tomar el control del event loop en todas las plataformas objetivo?
 * ¿Cuánto añade al binario, y cuánto de eso corresponde a la capa de GPU?
@@ -399,6 +401,7 @@ Cada paso es una condición para el siguiente: si los paneles no alcanzan las m�
 * [Bun v1.5](https://bun.sh/blog/bun-v1.5)
 * [Rune](https://github.com/anomalyco/rune) y su [ARCHITECTURE.md](https://github.com/anomalyco/rune/blob/dev/ARCHITECTURE.md)
 * [Native SDK (Vercel Labs)](https://github.com/vercel-labs/native)
+* [Prototipo de viabilidad: hallazgos](../prototype/index.md)
 
 ---
 

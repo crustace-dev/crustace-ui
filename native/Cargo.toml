@@ -1,0 +1,23 @@
+[package]
+name = "crustace-native"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT"
+description = "C ABI over Rune's embedding API, for driving a retained UI tree from Bun."
+
+[lib]
+name = "crustace_native"
+crate-type = ["cdylib"]
+
+# Rune is pre-release: pin a revision of its `dev` branch.
+[dependencies]
+rune-embed = { git = "https://github.com/anomalyco/rune", rev = "399feeb24649f00740b66601e07726d2494a154a" }
+rune = { git = "https://github.com/anomalyco/rune", rev = "399feeb24649f00740b66601e07726d2494a154a" }
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
